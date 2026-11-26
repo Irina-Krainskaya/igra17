@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Засели фигуры — Блоки Дьенеша</title>
+<style>
+  :root {
+    --bg-sky: #e8f6ff;
+    --bg-card: #ffffff;
+    --border-blue: #3b82f6;
+    --border-soft: #93c5fd;
+    --text-main: #1e293b;
+    --text-muted: #475569;
+    --accent: #0284c7;
+    --success: #16a34a;
+    --error: #dc2626;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(180deg, #dff3ff 0%, #f0f9ff 100%);
+    color: var(--text-main);
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  /* Верхняя панель */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-card);
+    border-radius: 12px;
+    padding: 6px 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .title-text {
+    font-weight: 800;
+    font-size: 15px;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .score-badge {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 9px;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.1s ease, background 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:active {
+    transform: scale(0.95);
+  }
+
+  .btn-help {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  .btn-reset {
+    background: #f1f5f9;
+    color: #334155;
+  }
+
+  .btn-new {
+    background: #0284c7;
+    color: #ffffff;
+  }
+
+  /* Основная игровая зона: Таблица сверху (на всю ширину), Фигуры внизу (в 2 ряда) */
+  .play-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* Контейнер таблицы — занимает всю доступную ширину и максимум места */
+  .board-wrap {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .board {
+    width: 100%;
+    max-width: 720px;
+    height: 100%;
+    max-height: 520px;
+    background: var(--bg-card);
+    border: 3px solid var(--border-blue);
+    border-radius: 16px;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+  }
+
+  .cell {
+    background: #f8fafc;
+    border: 2px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .cell.highlight {
+    background: #e0f2fe;
+    border-color: #0284c7;
+    transform: scale(1.02);
+  }
+
+  .cell.solved {
+    background: #f0fdf4;
+    border-color: #4ade80;
+  }
+
+  .cell.shake {
+    animation: shake 0.35s ease;
+    border-color: var(--error);
+    background: #fef2f2;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-4px); }
+  }
+
+  /* Ряд из 3 крупно читаемых карточек-символов */
+  .clues {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .clue-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+
+  .clue-card svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Квадратное место для заселения фигуры */
+  .drop-slot {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 3px;
+  }
+
+  .slot-box {
+    height: 92%;
+    max-height: 76px;
+    aspect-ratio: 1 / 1;
+    border: 2px dashed #93c5fd;
+    border-radius: 10px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+  }
+
+  .cell.solved .slot-box {
+    border: 2px solid #86efac;
+    background: #dcfce7;
+  }
+
+  /* Нижний компактный лоток для фигур (2 ряда по 6 штук) */
+  .dock {
+    width: 100%;
+    max-width: 720px;
+    background: #fffbeb;
+    border: 2.5px solid #fcd34d;
+    border-radius: 14px;
+    padding: 6px 8px;
+    flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(217, 119, 6, 0.08);
+  }
+
+  .dock-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .piece-slot {
+    background: #ffffff;
+    border: 1.5px solid #fde68a;
+    border-radius: 10px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .piece-slot.empty {
+    background: #fef9c3;
+    border-style: dashed;
+    opacity: 0.55;
+  }
+
+  .piece {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    cursor: grab;
+    transition: transform 0.12s ease;
+  }
+
+  .piece:active {
+    cursor: grabbing;
+  }
+
+  /* Перетаскиваемый клон под пальцем (приподнят чуть выше пальца, чтобы ребёнок видел куда ставит) */
+  .dragging-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -85%) scale(1.22);
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.28));
+  }
+
+  /* Авторство */
+  .footer {
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.85);
+    padding: 4px 8px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .footer strong {
+    color: #0f172a;
+  }
+
+  /* Горизонтальная ориентация (планшет / альбомный поворот телефона / ПК) */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .play-area {
+      flex-direction: row;
+      align-items: stretch;
+    }
+    .board-wrap {
+      flex: 1;
+      height: 100%;
+    }
+    .board {
+      max-height: 100%;
+    }
+    .dock {
+      width: 176px;
+      max-width: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .dock-grid {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      height: 100%;
+    }
+    .piece-slot {
+      height: auto;
+      min-height: 44px;
+    }
+  }
+
+  /* Модальные окна */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10000;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    background: #ffffff;
+    border-radius: 18px;
+    max-width: 440px;
+    width: 100%;
+    padding: 18px;
+    box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25);
+    text-align: center;
+  }
+
+  .modal h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    color: #0f172a;
+  }
+
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    text-align: left;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .legend-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .modal-close {
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="title-wrap">
+      <span class="title-text">🏠 Засели фигуры</span>
+      <span class="score-badge" id="score">0 / 12</span>
+    </div>
+    <div class="controls">
+      <button class="btn btn-help" id="btnHelp" title="Расшифровка символов">❓ Символы</button>
+      <button class="btn btn-reset" id="btnReset" title="Начать заново">↺ Заново</button>
+      <button class="btn btn-new" id="btnNew" title="Новое задание">✨ Новая</button>
+    </div>
+  </header>
+
+  <main class="play-area">
+    <section class="board-wrap">
+      <div class="board" id="board"></div>
+    </section>
+
+    <aside class="dock">
+      <div class="dock-grid" id="dockGrid"></div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    Автор: <strong>Краинская Ирина Александровна</strong>, педагог дополнительного образования • Муниципальное бюджетное образовательное учреждение дополнительного образования Дом детского творчества пгт. Сосьва
+  </footer>
+</div>
+
+<!-- Окно памятки символов -->
+<div class="modal-backdrop" id="helpModal">
+  <div class="modal">
+    <h2>Памятка символов (Блоки Дьенеша)</h2>
+    <div class="legend-grid" id="legendGrid"></div>
+    <button class="modal-close" id="closeHelp">Понятно</button>
+  </div>
+</div>
+
+<!-- Окно победы -->
+<div class="modal-backdrop" id="winModal">
+  <div class="modal">
+    <div style="font-size: 44px; margin-bottom: 6px;">🎉🏆🎉</div>
+    <h2>Молодец! Все фигуры заселены!</h2>
+    <p style="font-size: 14px; color: #475569; margin: 0 0 16px;">Ты правильно прочитал все карточки-подсказки и нашёл домик для каждой фигуры.</p>
+    <button class="modal-close" id="playAgainBtn">Сыграть ещё раз</button>
+  </div>
+</div>
+
+<script>
+const SHAPES = ['circle', 'triangle', 'square', 'rectangle'];
+const COLORS = ['yellow', 'red', 'blue'];
+const SIZES  = ['small', 'big'];
+
+const COLOR_HEX = {
+  yellow: '#facc15',
+  red:    '#ef4444',
+  blue:   '#3b82f6'
+};
+
+const COLOR_STROKE = {
+  yellow: '#a16207',
+  red:    '#991b1b',
+  blue:   '#1e40af'
+};
+
+// Отрисовка SVG геометрической фигуры (блока Дьенеша)
+function renderBlockSVG(shape, color, size, customPx) {
+  const px = customPx || (size === 'big' ? 42 : 26);
+  const fill = COLOR_HEX[color];
+  const stroke = COLOR_STROKE[color];
+
+  if (shape === 'circle') {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="20" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
+    </svg>`;
+  }
+  if (shape === 'square') {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 48 48">
+      <rect x="5" y="5" width="38" height="38" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
+    </svg>`;
+  }
+  if (shape === 'triangle') {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 48 48">
+      <polygon points="24,4 44,42 4,42" stroke-linejoin="round" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
+    </svg>`;
+  }
+  if (shape === 'rectangle') {
+    const w = Math.round(px * 1.25);
+    const h = Math.round(px * 0.78);
+    return `<svg width="${w}" height="${h}" viewBox="0 0 60 38">
+      <rect x="3" y="3" width="54" height="32" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
+    </svg>`;
+  }
+}
+
+// Отрисовка карточки-символа (форма, цвет, размер, отрицание)
+function renderClueSVG(clue) {
+  let inner = '';
+  if (clue.type === 'shape') {
+    if (clue.val === 'circle') inner = `<circle cx="24" cy="24" r="14" fill="none" stroke="#1e293b" stroke-width="3.2"/>`;
+    if (clue.val === 'square') inner = `<rect x="10" y="10" width="28" height="28" rx="3" fill="none" stroke="#1e293b" stroke-width="3.2"/>`;
+    if (clue.val === 'triangle') inner = `<polygon points="24,9 39,37 9,37" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"/>`;
+    if (clue.val === 'rectangle') inner = `<rect x="6" y="14" width="36" height="20" rx="3" fill="none" stroke="#1e293b" stroke-width="3.2"/>`;
+  } else if (clue.type === 'color') {
+    const c = COLOR_HEX[clue.val];
+    const s = COLOR_STROKE[clue.val];
+    inner = `<path d="M24 7 C24 7 37 22 37 30 A13 13 0 0 1 11 30 C11 22 24 7 24 7 Z" fill="${c}" stroke="${s}" stroke-width="2.5"/>`;
+  } else if (clue.type === 'size') {
+    if (clue.val === 'big') {
+      inner = `
+        <polygon points="24,5 43,20 5,20" fill="#f97316" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/>
+        <rect x="10" y="20" width="28" height="23" fill="#fde047" stroke="#9a3412" stroke-width="2.2"/>
+        <rect x="19" y="28" width="10" height="15" fill="#92400e"/>
+      `;
+    } else {
+      inner = `
+        <polygon points="24,18 36,28 12,28" fill="#f97316" stroke="#9a3412" stroke-width="2" stroke-linejoin="round"/>
+        <rect x="15" y="28" width="18" height="15" fill="#fde047" stroke="#9a3412" stroke-width="2"/>
+        <rect x="21" y="33" width="6" height="10" fill="#92400e"/>
+      `;
+    }
+  }
+
+  const cross = clue.neg ? `
+    <line x1="6" y1="6" x2="42" y2="42" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
+    <line x1="42" y1="6" x2="6" y2="42" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
+  ` : '';
+
+  return `<svg viewBox="0 0 48 48">${inner}${cross}</svg>`;
+}
+
+// Звуковые сигналы (Web Audio API)
+let audioCtx = null;
+function playTone(type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (type === 'ok') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.09);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (type === 'err') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.setValueAtTime(150, now + 0.12);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    } else if (type === 'win') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq, now + idx * 0.1);
+        g.gain.setValueAtTime(0.14, now + idx * 0.1);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.35);
+        o.start(now + idx * 0.1);
+        o.stop(now + idx * 0.1 + 0.35);
+      });
+    }
+  } catch (e) {}
+}
+
+// Генерация 24 уникальных блоков
+function allBlocks() {
+  const list = [];
+  for (const shape of SHAPES) {
+    for (const color of COLORS) {
+      for (const size of SIZES) {
+        list.push({ id: `${shape}_${color}_${size}`, shape, color, size });
+      }
+    }
+  }
+  return list;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Проверка подходит ли блок под набор подсказок
+function matchesClues(block, clues) {
+  return clues.every(c => {
+    const val = block[c.type];
+    return c.neg ? val !== c.val : val === c.val;
+  });
+}
+
+// Генерация подсказок для ячейки
+function makeCluesForBlock(block, isFirstCell) {
+  if (isFirstCell) {
+    // Первое верхнее левое окошко: маленький жёлтый круг
+    return [
+      { type: 'shape', val: 'circle', neg: false },
+      { type: 'color', val: 'yellow', neg: false },
+      { type: 'size',  val: 'small',  neg: false }
+    ];
+  }
+  const useNegShape = Math.random() < 0.35;
+  const useNegColor = Math.random() < 0.45;
+
+  const shapeClue = useNegShape
+    ? { type: 'shape', val: shuffle(SHAPES.filter(s => s !== block.shape))[0], neg: true }
+    : { type: 'shape', val: block.shape, neg: false };
+
+  const colorClue = useNegColor
+    ? { type: 'color', val: shuffle(COLORS.filter(c => c !== block.color))[0], neg: true }
+    : { type: 'color', val: block.color, neg: false };
+
+  const sizeClue = { type: 'size', val: block.size, neg: false };
+
+  return [shapeClue, colorClue, sizeClue];
+}
+
+let currentLevel = [];
+let dockPieces = [];
+let solvedCount = 0;
+
+function generateGame() {
+  const pool = allBlocks();
+  // Первая фигура строго маленький жёлтый круг
+  const firstBlock = pool.find(b => b.shape === 'circle' && b.color === 'yellow' && b.size === 'small');
+  const others = shuffle(pool.filter(b => b.id !== firstBlock.id)).slice(0, 11);
+  const chosen = [firstBlock, ...others];
+
+  currentLevel = chosen.map((block, index) => ({
+    index,
+    target: block,
+    clues: makeCluesForBlock(block, index === 0),
+    solvedBlock: null
+  }));
+
+  dockPieces = shuffle(chosen.map((b, i) => ({
+    uid: `p_${i}_${b.id}`,
+    block: b,
+    used: false
+  })));
+
+  solvedCount = 0;
+  renderAll();
+}
+
+function resetCurrentGame() {
+  currentLevel.forEach(cell => cell.solvedBlock = null);
+  dockPieces.forEach(p => p.used = false);
+  solvedCount = 0;
+  renderAll();
+}
+
+function renderAll() {
+  document.getElementById('score').textContent = `${solvedCount} / 12`;
+
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+
+  currentLevel.forEach((cell, idx) => {
+    const cellEl = document.createElement('div');
+    cellEl.className = 'cell' + (cell.solvedBlock ? ' solved' : '');
+    cellEl.dataset.cellIndex = idx;
+
+    const cluesHTML = cell.clues.map(c => `<div class="clue-card">${renderClueSVG(c)}</div>`).join('');
+    const placedHTML = cell.solvedBlock
+      ? renderBlockSVG(cell.solvedBlock.shape, cell.solvedBlock.color, cell.solvedBlock.size)
+      : '';
+
+    cellEl.innerHTML = `
+      <div class="clues">${cluesHTML}</div>
+      <div class="drop-slot">
+        <div class="slot-box">${placedHTML}</div>
+      </div>
+    `;
+    boardEl.appendChild(cellEl);
+  });
+
+  const dockEl = document.getElementById('dockGrid');
+  dockEl.innerHTML = '';
+
+  dockPieces.forEach(item => {
+    const slotEl = document.createElement('div');
+    slotEl.className = 'piece-slot' + (item.used ? ' empty' : '');
+
+    if (!item.used) {
+      const pieceEl = document.createElement('div');
+      pieceEl.className = 'piece';
+      pieceEl.dataset.uid = item.uid;
+      pieceEl.innerHTML = renderBlockSVG(item.block.shape, item.block.color, item.block.size);
+      attachDrag(pieceEl, item);
+      slotEl.appendChild(pieceEl);
+    }
+    dockEl.appendChild(slotEl);
+  });
+}
+
+// Перетаскивание пальцем и мышкой (Pointer Events)
+function attachDrag(el, item) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (item.used) return;
+
+    const ghost = document.createElement('div');
+    ghost.className = 'dragging-ghost';
+    ghost.innerHTML = renderBlockSVG(item.block.shape, item.block.color, item.block.size, item.block.size === 'big' ? 48 : 30);
+    ghost.style.left = e.clientX + 'px';
+    ghost.style.top = e.clientY + 'px';
+    document.body.appendChild(ghost);
+
+    el.style.opacity = '0.3';
+    let hoveredCell = null;
+
+    function onMove(ev) {
+      ghost.style.left = ev.clientX + 'px';
+      ghost.style.top = ev.clientY + 'px';
+
+      // Проверяем ячейку под приподнятой фигурой
+      const targetY = ev.clientY - 22;
+      const elemBelow = document.elementFromPoint(ev.clientX, targetY);
+      const cellEl = elemBelow ? elemBelow.closest('.cell') : null;
+
+      if (hoveredCell && hoveredCell !== cellEl) {
+        hoveredCell.classList.remove('highlight');
+      }
+      if (cellEl && !cellEl.classList.contains('solved')) {
+        cellEl.classList.add('highlight');
+        hoveredCell = cellEl;
+      } else {
+        hoveredCell = null;
+      }
+    }
+
+    function onUp(ev) {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      ghost.remove();
+      el.style.opacity = '1';
+
+      if (hoveredCell) {
+        hoveredCell.classList.remove('highlight');
+        const cIdx = Number(hoveredCell.dataset.cellIndex);
+        const cellData = currentLevel[cIdx];
+
+        if (!cellData.solvedBlock && matchesClues(item.block, cellData.clues)) {
+          cellData.solvedBlock = item.block;
+          item.used = true;
+          solvedCount++;
+          playTone('ok');
+          renderAll();
+
+          if (solvedCount === 12) {
+            setTimeout(() => {
+              playTone('win');
+              document.getElementById('winModal').classList.add('open');
+            }, 250);
+          }
+        } else {
+          playTone('err');
+          hoveredCell.classList.remove('shake');
+          void hoveredCell.offsetWidth;
+          hoveredCell.classList.add('shake');
+        }
+      }
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  });
+}
+
+// Заполнение памятки
+function initLegend() {
+  const items = [
+    { clue: { type: 'shape', val: 'circle', neg: false }, label: 'Круг' },
+    { clue: { type: 'shape', val: 'triangle', neg: true }, label: 'Не треугольник' },
+    { clue: { type: 'color', val: 'yellow', neg: false }, label: 'Жёлтый цвет' },
+    { clue: { type: 'color', val: 'red', neg: true }, label: 'Не красный' },
+    { clue: { type: 'size',  val: 'big', neg: false }, label: 'Большой домик' },
+    { clue: { type: 'size',  val: 'small', neg: false }, label: 'Маленький домик' }
+  ];
+  const grid = document.getElementById('legendGrid');
+  grid.innerHTML = items.map(it => `
+    <div class="legend-item">
+      <div class="legend-icon">${renderClueSVG(it.clue)}</div>
+      <span>${it.label}</span>
+    </div>
+  `).join('');
+}
+
+document.getElementById('btnHelp').addEventListener('click', () => {
+  document.getElementById('helpModal').classList.add('open');
+});
+document.getElementById('closeHelp').addEventListener('click', () => {
+  document.getElementById('helpModal').classList.remove('open');
+});
+document.getElementById('btnReset').addEventListener('click', resetCurrentGame);
+document.getElementById('btnNew').addEventListener('click', generateGame);
+document.getElementById('playAgainBtn').addEventListener('click', () => {
+  document.getElementById('winModal').classList.remove('open');
+  generateGame();
+});
+
+initLegend();
+generateGame();
+</script>
+</body>
+</html>
